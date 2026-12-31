@@ -21,7 +21,7 @@ Nothing here is implemented yet. Numbers like #4 refer to `2026-07-20-fable-anal
 | **1.4.0** | **See what happened** | low |
 | **1.5.0** | **Easier start, faster picker** | low |
 | **1.6.0** | **Rules per Mac** | file format change |
-| **1.7.0** | **iCloud sync** | conflicts, Apple's rules |
+| **1.7.0** | **iCloud sync** | conflicts |
 
 ### Pacing rules
 
@@ -74,7 +74,8 @@ Ships alone. If the updater is broken it can't repair itself, and users would ha
 - **Feed:** choose the URL carefully, because installed copies keep it. Use GitHub Pages, so the feed can change without a release.
 - **Publishing:** run `generate_appcast` in a clean folder holding only the new DMG, with `--download-url-prefix` and `--maximum-deltas 0`.
 - **Signing order:** Installer.xpc, Downloader.xpc with its own entitlements, Autoupdate, Updater.app, the framework, then the app.
-- **Key:** create it once, keep it in the Keychain and back it up. Never commit it.
+- **Key:** create it once and never commit it. Back it up outside the Keychain, because it doesn't sync to other Macs through iCloud. Yojam lost its key when moving to a new Mac, and [users had to update by hand](https://github.com/fluffypony/yojam/issues/13).
+- **Key check:** `release.sh` must stop if the key in the Keychain doesn't match `SUPublicEDKey` in the built app.
 - **Debug builds:** turn the updater off, because their build number is `1`.
 - **README:** correct the two "no network" claims.
 
@@ -232,7 +233,7 @@ Not a redesign: no themes, new layouts or extra animations.
 
 - Add an optional `machines` list to rules, so work rules don't run on a personal Mac.
 - Raise the file's `version` to 2. An older app would ignore `machines` and run the rule everywhere.
-- Before starting, test iCloud in a throwaway build (see below). If it fails, this release is still useful with dotfiles.
+- Useful on its own with dotfiles, before iCloud sync exists.
 
 **Done when:** 1.5.0 treats a version 2 file as read-only.
 
@@ -240,13 +241,17 @@ Not a redesign: no themes, new layouts or extra animations.
 
 Optional and off by default.
 
-- **Test first.** Apple's capability table lists key-value storage for Developer ID apps, but the `NSUbiquitousKeyValueStore` docs say the app must be distributed through the App Store. Try a signed build on two Macs before building the feature.
+- **It works outside the App Store.** Apple's docs disagree on this, but Yojam 1.4.0 is signed with Developer ID, notarized and has the key-value entitlement in its Apple-issued profile. Still try a signed build on two Macs first.
 - **One key per rule**, plus one for order and one for deletions. A single value would overwrite whole rule sets. Limits: 1 MB in total and 1,024 keys.
 - **Hand edits count.** Compare the file with the last synced copy, because someone editing JSON won't update a modified time. Keep sync data outside `config.json`.
-- **Conflicts:** the newest edit wins per rule, and deleted rules stay deleted.
+- **Conflicts:** the newest edit wins per rule. Record deletions, or another Mac that still has the rule will bring it back.
+- **Merge before the first send,** so a new Mac can't overwrite the others. If iCloud has no data yet, wait a few seconds before sending.
+- **Avoid echoes:** don't send back a change that just came from iCloud, and skip sending when nothing changed.
 - **First sync:** if both sides have rules, ask whether to merge, keep this Mac's or use iCloud's.
 - **Linked files:** warn before turning sync on if the config file is a symlink, because dotfiles and iCloud would both change it.
-- **Signing:** needs the key-value entitlement and an embedded Developer ID profile. Use literal team IDs, because `codesign` doesn't expand variables.
+- **Signing:** needs the key-value entitlement and an embedded Developer ID profile. Switch `release.sh` to `xcodebuild archive` and `-exportArchive`, so Xcode handles both. Check that the profile allows the signed entitlement before notarizing.
+- **CI:** unsigned builds can't use this entitlement, so remove it there and test with a fake store.
+- **Reference:** Yojam's [`SettingsSyncTests.swift`](https://github.com/fluffypony/yojam/blob/main/Tests/YojamTests/SettingsSyncTests.swift) is a good list of cases to cover.
 
 **Done when:** conflicts, deletions and first sync pass on two Macs, and BrowserHop works the same with sync off.
 
