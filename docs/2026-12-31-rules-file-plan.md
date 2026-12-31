@@ -79,15 +79,40 @@ On first launch without a file, read the SwiftData rules and UserDefaults values
 
 ---
 
-## 2. Release
+## 2. Visibility
+
+Show what BrowserHop did and why. Release this with the rules file or right after it.
+
+- **Status lines in the menu.** Disabled items at the top of the menu bar menu:
+  - `Last link: github.com → Edge (Work apps)`: host, target and matching rule. Say `picker` or `no rule` when that applies.
+  - `Not your default browser`, only when another app is the default.
+  - Keep the last link in memory only, and show the host, never the full URL.
+- **Notifications for failures.** Notify when the rules file can't be read, a rule is skipped, or a target app is missing and a fallback was used.
+  - Ask for permission on the first failure, not at launch.
+  - Implement `userNotificationCenter(_:willPresent:)`, because macOS hides notifications from the active app by default.
+  - Notify once per problem, not once per link.
+  - Also log failures with `os.Logger` (#8).
+- **Commit in About.** Show the short git hash next to the version, with `-dirty` for uncommitted changes and nothing when git is unavailable. Set it at build time through a build setting and an Info.plist key.
+
+### Steps
+
+1. `feat`: return the matching rule from `RuleEngine` and show the last link in the menu.
+2. `feat`: show when BrowserHop isn't the default browser.
+3. `feat`: log failures and show notifications.
+4. `feat`: show the git commit in About.
+
+---
+
+## 3. Release
 
 - The latest release is 1.0.5. The loop fix and working picker shortcuts were merged later and are unreleased, so **release 1.0.6 from `main` first**, before starting on the rules file.
 - Release the rules file as 1.1.0.
+- Have `release.sh` check the built app with `lipo -archs` and stop unless it contains both `arm64` and `x86_64`.
 - `scripts/release.sh` needs Xcode, the Developer ID certificate and the notary profile. Run it on the Mac that has them.
 
 ---
 
-## 3. Homebrew
+## 4. Homebrew
 
 Create a tap, `sanyer/homebrew-tap`, with one cask:
 
@@ -111,7 +136,7 @@ end
 
 ---
 
-## 4. Dotfiles
+## 5. Dotfiles
 
 Once 1.1.0 is on Homebrew:
 
