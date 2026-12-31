@@ -1,4 +1,4 @@
-# Plan: BrowserHop 1.0.6 to 1.7.0 — 2026-12-31
+# Plan: BrowserHop 1.0.6 to 1.8.0 — 2026-12-31
 
 Goals:
 
@@ -20,8 +20,15 @@ Nothing here is implemented yet. Numbers like #4 refer to `2026-07-20-fable-anal
 | **1.3.0** | **Better rules** | low |
 | **1.4.0** | **See what happened** | low |
 | **1.5.0** | **Easier start, faster picker** | low |
-| **1.6.0** | **Rules per Mac** | file format change |
-| **1.7.0** | **iCloud sync** | conflicts |
+| **1.6.0** | **Browser profiles** | differs per browser, file format change |
+| **1.7.0** | **Rules per Mac** | file format change |
+| **1.8.0** | **iCloud sync** | conflicts |
+
+### What matters most
+
+- **Must have:** no lost links, safe rules, automatic updates, the rules file, Slack and Discord links, and sign-in windows.
+- **Should have:** the domain and subdomains condition, first-run setup, accessibility and browser profiles.
+- **Minor, move or cut first:** opening `.html` files, Shift to choose, and the commit in About.
 
 ### Pacing rules
 
@@ -55,12 +62,15 @@ Nothing here is implemented yet. Numbers like #4 refer to `2026-07-20-fable-anal
 ## 1.0.7: safer rules, more Macs
 
 - **Stop rules from widening (#8).** An invalid regex or empty value is dropped on save today, so a rule can end up matching every link. Block saving and mark the field. A rule with no conditions at all stays valid as a catch-all.
+- **Don't lose links (must have).** A second link replaces the picker for the first, and closing the old picker may close the new one too. Queue links instead, show how many are waiting, and remove the old picker's observers. Reproduce it first with `open https://example.com https://example.org` and no matching rules. Also check that the picker stays open when the source app quits.
+- **Open `.html` files (minor).** The app declares these types, but no code handles them. Open them in the primary browser, or stop declaring them.
+- **Hold Shift to choose (minor).** Skip the rules for one link and show the picker.
 - **Support macOS 15.** Change `project.yml` and `AGENTS.md`. The only call found that needs 15 is `.defaultLaunchBehavior`. Going to 14 would need another way to open Settings, so stop at 15.
 - **Sign without `--deep`.** Sign the app with its entitlements file. Don't use `--preserve-metadata=entitlements`, because Xcode may add a debug entitlement that fails notarization.
 - **Fix the order in `release.sh`.** Run the checks and tests before committing the version bump, and use `date -u` for the build number so it never goes backwards.
 - **Privacy statement** in the README: what BrowserHop sees, and that it stores and sends none of it.
 
-**Done when:** it runs on a real macOS 15 system, and `codesign -d --entitlements -` shows only what is expected.
+**Done when:** two links opened at once both reach a browser, it runs on a real macOS 15 system, and `codesign -d --entitlements -` shows only what is expected.
 
 ---
 
@@ -169,6 +179,10 @@ This is the standard place for Mac app data, and the only location BrowserHop re
 - **The file is the only store.** Two stores would mean two sources of truth. This also ends orphaned rows (#5).
 - **Flat conditions only.** The editor can't create groups, so the file won't support them (#7).
 
+### Domain and subdomains
+
+Add an `inDomain` operator, shown as "is or is under". `github.com` then matches `gist.github.com` but not `notgithub.com`. Today "is" misses the first and "contains" matches both. Add it here so it is part of file version 1.
+
 ### Behavior to get right
 
 - **Keep symlinks.** Dotfiles will link this file, and an atomic save would replace the link with a regular file. Resolve the link first and write to its target.
@@ -200,6 +214,8 @@ This is the standard place for Mac app data, and the only location BrowserHop re
 
 - **Reorder rules by dragging (#6).** The first match wins, so order matters.
 - **Desktop apps as targets.** The engine already accepts any app, but the editor lists only browsers. Check that Zoom, Teams, Slack, Figma and Notion open the right page from an `https://` link.
+- **Slack and Discord links (must have).** Yojam found that both apps come to the front but [ignore the web link](https://github.com/fluffypony/yojam/issues/41). Convert links to `slack://` or `discord://` only when the rule opens that app. Test while signed in, because Yojam couldn't.
+- **No bouncing.** Slack hands links it can't open back to the default browser. Skip a rule if its target is the app the link came from.
 - **Rule tester.** Paste a link, choose a source app, and see which rule matches and where it opens. Use the real `RuleEngine`.
 
 **Done when:** the order survives a restart, and each listed app is marked as working or not in the README.
@@ -223,21 +239,33 @@ Not a redesign: no themes, new layouts or extra animations.
 
 - **First-run setup:** a "Set as default browser" button and a suggested first rule. After that, don't open Settings on every launch.
 - **Visible picker keys:** show the numbers, and support arrow keys and Return.
+- **Sign-in windows (must have).** Apps like Slack and Claude sign in through `ASWebAuthenticationSession`, which [falls back to Safari](https://github.com/fluffypony/yojam/issues/35) if the default browser doesn't support it. Handle these requests and send them through the rules. BrowserHop can't return the result to the app, so test which sign-ins finish.
 - **"Always open here":** create a rule for the link's domain or source app from the picker.
 
-**Done when:** a new user finishes setup without the README.
+**Done when:** a new user finishes setup without the README, and signing in to Slack opens the browser chosen by the rules.
 
 ---
 
-## 1.6.0: rules per Mac
+## 1.6.0: browser profiles
+
+Let a rule open a specific profile, such as work or personal in the same browser. This is the largest feature here, so it ships alone.
+
+- Start with Chromium browsers: Chrome, Edge and Brave. Add Firefox only if people ask. Safari has no known way to do this.
+- Read profile names from the browser's own files, and let people choose them in the editor and picker.
+- Save an optional `profile` next to `open`. Raise the file's `version` to 2, because an older app would ignore it and use the wrong profile.
+- If the profile is missing, show the picker instead of guessing.
+
+**Done when:** links open in the right profile whether the browser is running or closed, and 1.5.0 treats a version 2 file as read-only.
+
+## 1.7.0: rules per Mac
 
 - Add an optional `machines` list to rules, so work rules don't run on a personal Mac.
-- Raise the file's `version` to 2. An older app would ignore `machines` and run the rule everywhere.
+- Raise the file's `version` to 3. An older app would ignore `machines` and run the rule everywhere.
 - Useful on its own with dotfiles, before iCloud sync exists.
 
-**Done when:** 1.5.0 treats a version 2 file as read-only.
+**Done when:** 1.6.0 treats a version 3 file as read-only.
 
-## 1.7.0: iCloud sync
+## 1.8.0: iCloud sync
 
 Optional and off by default.
 
@@ -268,6 +296,7 @@ Keep BrowserHop free on GitHub and Homebrew for now. Revisit this if people use 
 
 ## Out of scope
 
-- Converting web links to app-specific ones, such as `https://` to `slack://`.
+- Converting web links to app-specific ones, except for Slack and Discord.
 - Rewriting URLs, such as Reddit to Old Reddit.
+- Clipboard monitoring, tracker removal, browser extensions and learning from choices.
 - Analytics and crash-reporting services.
