@@ -57,7 +57,7 @@ This is the standard place for Mac app data. It is the only location BrowserHop 
 - **Keep symlinks.** Dotfiles will link this file. An atomic save replaces a link with a regular file, so resolve the link first and write to its target.
 - **Pick up outside edits.** Before handling a link, reload if the file changed. Do the same when Settings opens.
 - **Never destroy a broken file.** If it doesn't parse, keep the last good rules, show the error in Settings and block saving until it is fixed.
-- **Never widen a rule.** Today an invalid regex is dropped on save, which can leave a rule that matches everything (#8). Reject it in the editor, and skip such a rule when loading.
+- **Never widen a rule.** Today an invalid regex or empty condition is dropped on save, which can leave a rule that matches everything (#8). Reject both in the editor, and skip such a rule when loading.
 - **Refuse newer versions.** If `version` is higher than supported, treat the file as read-only.
 
 ### Migration
@@ -105,9 +105,30 @@ Show what BrowserHop did and why. Release this with the rules file or right afte
 
 ---
 
-## 3. iCloud sync
+## 3. Easier start, faster picker
 
-Optional, off by default, and released after the rules file as 1.2.0. It lets people share rules between Macs without managing files.
+Release as 1.2.0. This is not a redesign: the goal is that new users get going without the README, and links take fewer clicks.
+
+- **First-run setup.** A "Set as default browser" button and a suggested first rule. After setup, don't open Settings on every launch.
+- **"Always open here" in the picker.** Choosing a browser with this on creates a rule for the link's domain. Offer the source app as an alternative.
+- **Visible picker keys.** Show the 1-9 numbers, and support arrow keys and Return.
+- **Rule tester.** Paste a link, choose a source app, and see which rule matches and where the link opens. Reuse `RuleEngine`, so the result is always the real one.
+
+Not included: themes, new layouts and extra animations.
+
+### Steps
+
+1. `feat`: first-run setup.
+2. `feat`: show picker shortcuts and support arrow keys and Return.
+3. `feat`: create a rule from the picker.
+4. `feat`: add the rule tester.
+5. `docs`: update the README with new screenshots.
+
+---
+
+## 4. iCloud sync
+
+Optional, off by default, and released as 1.3.0, once the rules format has settled. It lets people share rules between Macs without managing files.
 
 - **Service:** `NSUbiquitousKeyValueStore`. Its 1 MB limit is plenty for rules, and it needs no server or account beyond iCloud.
 - **The file stays the store.** Sync copies changes between the file and iCloud. BrowserHop works the same with sync off or iCloud unavailable.
@@ -131,16 +152,16 @@ Optional, off by default, and released after the rules file as 1.2.0. It lets pe
 
 ---
 
-## 4. Release
+## 5. Release
 
 - The latest release is 1.0.5. The loop fix and working picker shortcuts were merged later and are unreleased, so **release 1.0.6 from `main` first**, before starting on the rules file.
-- Release the rules file as 1.1.0 and iCloud sync as 1.2.0.
+- Release the rules file as 1.1.0, the picker and setup work as 1.2.0, and iCloud sync as 1.3.0.
 - Have `release.sh` check the built app with `lipo -archs` and stop unless it contains both `arm64` and `x86_64`.
 - `scripts/release.sh` needs Xcode, the Developer ID certificate and the notary profile. Run it on the Mac that has them.
 
 ---
 
-## 5. Homebrew
+## 6. Homebrew
 
 Create a tap, `sanyer/homebrew-tap`, with one cask:
 
@@ -164,7 +185,7 @@ end
 
 ---
 
-## 6. Dotfiles
+## 7. Dotfiles
 
 Once 1.1.0 is on Homebrew:
 
