@@ -43,6 +43,13 @@ Rules live in SwiftData and browser order lives in UserDefaults, so neither can 
 - **Rules become `Sendable` structs.** `RuleEngine` can then be tested without a database.
 - **Flat conditions only.** The editor can't create subgroups, so the file won't support them (#7).
 
+### Desktop apps as targets
+
+`openInApp` accepts any bundle ID and `openURL` can find apps that aren't browsers, but the rule editor lists only browsers. The file will allow any app.
+
+- Let the editor pick from `installedApps` too, as it already does for source apps.
+- Check that Zoom, Teams, Slack, Figma and Notion open the right page when handed an `https://` link. Apps that don't would need a converted link, which is out of scope here.
+
 ### Behavior to get right
 
 - **Keep symlinks.** Dotfiles will link this file. An atomic save replaces a link with a regular file, so resolve the link first and write to its target.
@@ -61,7 +68,8 @@ On first launch without a file, read the SwiftData rules and UserDefaults values
 2. `feat`: add `ConfigStore` to load, save and reload the file, with tests.
 3. `feat`: switch Settings, the rule editor and `BrowserManager` to `ConfigStore`, and migrate existing data.
 4. `feat`: reorder rules by dragging (#6).
-5. `docs`: describe the file in `README.md` and update the architecture table in `AGENTS.md`.
+5. `feat`: allow desktop apps as rule targets in the editor.
+6. `docs`: describe the file in `README.md` and update the architecture table in `AGENTS.md`.
 
 ### Tests
 
@@ -113,5 +121,5 @@ Once 1.1.0 is on Homebrew:
 
 ## Out of scope
 
-- Opening links in desktop apps such as Zoom or Teams.
+- Converting web links to app-specific ones, such as `https://` to `slack://`.
 - Rewriting URLs, such as Reddit to Old Reddit.
