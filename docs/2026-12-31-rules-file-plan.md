@@ -10,7 +10,9 @@ Nothing here is implemented yet. Each step is a separate commit or PR, in this o
 
 Rules live in SwiftData and browser order lives in UserDefaults, so neither can be tracked in dotfiles. Move both to one JSON file:
 
-`~/.config/browserhop/config.json`
+`~/Library/Application Support/BrowserHop/config.json`
+
+This is the standard place for Mac app data. It is the only location BrowserHop reads, so there are never two files that disagree. Dotfiles can link the file there. Settings should have a "Show in Finder" button for it.
 
 ```json
 {
@@ -103,16 +105,42 @@ Show what BrowserHop did and why. Release this with the rules file or right afte
 
 ---
 
-## 3. Release
+## 3. iCloud sync
+
+Optional, off by default, and released after the rules file as 1.2.0. It lets people share rules between Macs without managing files.
+
+- **Service:** `NSUbiquitousKeyValueStore`. Its 1 MB limit is plenty for rules, and it needs no server or account beyond iCloud.
+- **The file stays the store.** Sync copies changes between the file and iCloud. BrowserHop works the same with sync off or iCloud unavailable.
+- **Rules can be limited to one Mac.** Add an optional `machines` list to rules, so work rules don't run on a personal Mac. Limited rules still sync, and Settings says so.
+- **Conflicts:** give each rule a stable `id` and a modified time, and let the newest edit win per rule. Record deletions, so an older Mac can't bring a rule back.
+- **First sync:** if both sides have rules, ask whether to merge, keep this Mac's or use iCloud's. Never overwrite silently.
+- **Linked files:** if the config file is a symlink, warn before turning sync on, because dotfiles and iCloud would both change it.
+- **Too large or failed:** show the error in Settings and keep the local file.
+
+### Signing
+
+- Add the `com.apple.developer.ubiquity-kvstore-identifier` entitlement and a Developer ID provisioning profile with iCloud enabled.
+- Fix `release.sh` first. It re-signs with `codesign --force --deep` and no `--entitlements`, which drops the app's entitlements. Check the signed app with `codesign -d --entitlements -` before notarizing.
+
+### Steps
+
+1. `fix`: keep entitlements when signing in `release.sh`.
+2. `feat`: add `id`, modified time and `machines` to rules.
+3. `feat`: sync with iCloud, with tests for merging, deletions and first sync using a fake store.
+4. `docs`: update `README.md`, which says "no network calls", to explain the optional sync.
+
+---
+
+## 4. Release
 
 - The latest release is 1.0.5. The loop fix and working picker shortcuts were merged later and are unreleased, so **release 1.0.6 from `main` first**, before starting on the rules file.
-- Release the rules file as 1.1.0.
+- Release the rules file as 1.1.0 and iCloud sync as 1.2.0.
 - Have `release.sh` check the built app with `lipo -archs` and stop unless it contains both `arm64` and `x86_64`.
 - `scripts/release.sh` needs Xcode, the Developer ID certificate and the notary profile. Run it on the Mac that has them.
 
 ---
 
-## 4. Homebrew
+## 5. Homebrew
 
 Create a tap, `sanyer/homebrew-tap`, with one cask:
 
@@ -136,12 +164,12 @@ end
 
 ---
 
-## 5. Dotfiles
+## 6. Dotfiles
 
 Once 1.1.0 is on Homebrew:
 
 1. Replace `yojam` with `sanyer/tap/browserhop` in the `Brewfile`.
-2. Link `.config/browserhop/config.json` in `install.sh`.
+2. Link the config file to `~/Library/Application Support/BrowserHop/config.json` in `install.sh`.
 3. Remove the Yojam lines from `apps.sh`.
 
 ## Out of scope
